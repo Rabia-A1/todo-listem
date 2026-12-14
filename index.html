@@ -16,6 +16,71 @@
       align-items: center;
       justify-content: flex-start;
     }
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #d7edce;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .lock-card {
+      background: white;
+      border-radius: 28px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.09);
+      width: 100%;
+      max-width: 340px;
+      padding: 28px 24px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .lock-badge {
+      background: #a3e6ff;
+      border-radius: 60px;
+      padding: 10px 18px;
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #222;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .lock-input {
+      width: 100%;
+      box-sizing: border-box;
+      outline: none;
+      border: 2px solid #a3e6ff;
+      border-radius: 17px;
+      padding: 10px 12px;
+      font-size: 1em;
+      background: #f9ffd6;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .lock-btn {
+      width: 100%;
+      background: #fec3c2;
+      color: #333;
+      border: none;
+      border-radius: 17px;
+      padding: 10px 16px;
+      font-weight: bold;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.18s;
+      box-shadow: 0 2px 8px #fec3c265;
+    }
+    .lock-btn:hover {
+      background: #edb1ad;
+    }
+    .lock-error {
+      color: #b84a49;
+      font-size: 0.92em;
+      margin-top: 10px;
+      min-height: 18px;
+    }
     .layout {
       display: flex;
       gap: 28px;
@@ -285,13 +350,22 @@
         font-size: 1.2rem;
         padding: 10px 16px;
       }
-      .todo-input, .add-btn {
+      .todo-input, .add-btn, .lock-input, .lock-btn {
         min-height: 44px;
       }
     }
   </style>
 </head>
 <body>
+<div class="lock-overlay" id="lock-overlay">
+  <form class="lock-card" id="lock-form" autocomplete="off">
+    <div class="lock-badge">🌼 Şifre Girişi 🌼</div>
+    <input class="lock-input" type="password" id="lock-input" placeholder="Şifreyi gir..." required>
+    <button class="lock-btn" type="submit">Aç</button>
+    <div class="lock-error" id="lock-error"></div>
+  </form>
+</div>
+
 <div class="layout">
   <div class="calendar-panel">
     <div class="calendar-header">
@@ -332,6 +406,9 @@
     where
   } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+  const APP_PIN = "gold";
+  const AUTH_KEY = "todo_listem_unlocked_v1";
+
   const firebaseConfig = {
     apiKey: "AIzaSyCreXY9qPWWlOfdf26C_iZpFL_tEQtCCF0",
     authDomain: "todolist-d2087.firebaseapp.com",
@@ -355,7 +432,12 @@
   let calendarMonth = selectedDate.getMonth();
   let calendarYear = selectedDate.getFullYear();
   let unsubscribe = null;
+  let appInitialized = false;
 
+  const lockOverlay = document.getElementById('lock-overlay');
+  const lockForm = document.getElementById('lock-form');
+  const lockInput = document.getElementById('lock-input');
+  const lockError = document.getElementById('lock-error');
   const calendarTitle = document.getElementById('calendar-title');
   const calendarDays = document.getElementById('calendar-days');
   const dateLabel = document.getElementById('date');
@@ -417,7 +499,7 @@
         selectedDate = new Date(year, month, i);
         updateDateLabel();
         drawCalendar(calendarYear, calendarMonth);
-        subscribeTodos();
+        if (sessionStorage.getItem(AUTH_KEY) === "1") subscribeTodos();
       };
       calendarDays.appendChild(cell);
     }
@@ -489,6 +571,7 @@
 
   todoForm.addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (sessionStorage.getItem(AUTH_KEY) !== "1") return;
     const val = todoInput.value.trim();
     if (!val) return;
     todoInput.value = '';
@@ -500,9 +583,34 @@
     });
   });
 
-  drawCalendar(calendarYear, calendarMonth);
-  updateDateLabel();
-  subscribeTodos();
+  function unlockApp() {
+    sessionStorage.setItem(AUTH_KEY, "1");
+    lockOverlay.style.display = "none";
+    if (!appInitialized) {
+      appInitialized = true;
+      drawCalendar(calendarYear, calendarMonth);
+      updateDateLabel();
+    }
+    subscribeTodos();
+  }
+
+  lockForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (lockInput.value === APP_PIN) {
+      lockError.textContent = "";
+      lockInput.value = "";
+      unlockApp();
+    } else {
+      lockError.textContent = "Şifre yanlış.";
+      lockInput.select();
+    }
+  });
+
+  if (sessionStorage.getItem(AUTH_KEY) === "1") {
+    unlockApp();
+  } else {
+    lockInput.focus();
+  }
 </script>
 </body>
 </html>
